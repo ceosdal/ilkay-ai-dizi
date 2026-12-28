@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.venv/
+venv/
+env/
+
+# Build / output
+outputs/
+exports/
+.tmp/
+*.mp4
+*.mov
+*.wav
+*.aac
+*.png
+*.jpg
+
+# Secrets / local config
+.env
+.env.*
+config.yaml
+
+# Tooling
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.DS_Store
