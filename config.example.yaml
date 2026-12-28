@@ -1,0 +1,25 @@
+brand:
+  name: "Ilkay AI Dizi"
+  accent: "#7C3AED"
+  background: "#0B0B14"
+  text: "#FFFFFF"
+
+video:
+  width: 1080
+  height: 1920
+  fps: 30
+  min_scene_seconds: 2
+  max_scene_seconds: 4
+  output_dir: "exports"
+
+content:
+  language: "tr"
+  tone: "premium, playful, cinematic"
+  category: "cartoon style AI content"
+  target_length_seconds: 18
+  max_scenes: 5
+
+providers:
+  llm: "template"
+  voice: "silent"
+  render: "ffmpeg"
