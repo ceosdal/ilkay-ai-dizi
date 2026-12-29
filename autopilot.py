@@ -15,9 +15,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--series", default=None, help="Series ID override")
     parser.add_argument("--topic", default=None, help="Optional topic override")
     parser.add_argument("--dry-run", action="store_true", help="Force dry-run packaging and local outputs")
+    parser.add_argument("--generate-brief", action="store_true", help="Generate the daily content brief only")
+    parser.add_argument("--schedule-only", action="store_true", help="Update queue/schedule without publishing")
     parser.add_argument("--output-json", action="store_true", help="Print JSON summary")
-    parser.add_argument("--generate-brief", action="store_true", help="Generate the daily content brief mode")
-    parser.add_argument("--schedule-only", action="store_true", help="Only refresh queues and schedule windows")
     return parser
 
 
@@ -37,9 +37,9 @@ def main() -> None:
         topic=args.topic,
         dry_run=dry_run,
         prefer_remote=bool(config.openai.api_key),
-        output_json=args.output_json,
         generate_brief=bool(args.generate_brief),
         schedule_only=bool(args.schedule_only),
+        output_json=args.output_json,
     )
 
     if args.output_json:
@@ -49,6 +49,7 @@ def main() -> None:
         print(f"Episode: {result['episode_number']} — {result['episode_title']}")
         print(f"Video: {result.get('video_path', 'n/a')}")
         print(f"Package: {result.get('publish_report', {}).get('package', {}).get('package_dir', 'n/a')}")
+        print(f"Brief: {result.get('brief_path', 'n/a')}")
         print(f"Dry run: {result['dry_run']}")
 
 
