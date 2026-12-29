@@ -6,6 +6,10 @@ on:
     - cron: '*/15 * * * *'
     - cron: '0 0 * * *'
 
+permissions:
+  contents: read
+  issues: write
+
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -65,3 +69,10 @@ jobs:
           path: artifact_bundle
           if-no-files-found: error
           retention-days: 7
+
+      - name: Post daily brief to GitHub Issues
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python scripts/format_brief_md.py
+          gh issue create --title "The Loop Room Brief - $(date -u +%Y-%m-%d)" --body-file daily_brief_issue.md
