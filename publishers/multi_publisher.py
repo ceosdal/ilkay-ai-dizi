@@ -10,6 +10,8 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+import requests
+
 from core.config import PipelineConfig
 from core.content_registry import ContentRegistry
 from core.state_manager import StateManager
