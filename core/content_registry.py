@@ -64,6 +64,22 @@ class ContentRegistry:
             self._save()
         return {"recorded": True, "item": item}
 
+    def register_episode_plan(self, episode_payload: dict[str, Any]) -> dict[str, Any]:
+        item = {
+            "content_type": "episode_plan",
+            "fingerprint": self.fingerprint(episode_payload),
+            "title": f"episode_plan::{episode_payload.get('series_id')}::{episode_payload.get('episode_number')}",
+            "source_path": "daily_runs",
+            "published": False,
+            "published_at": None,
+            "metadata": episode_payload,
+        }
+        self._data.setdefault("items", [])
+        if not any(existing.get("fingerprint") == item["fingerprint"] for existing in self._data["items"]):
+            self._data["items"].append(item)
+            self._save()
+        return {"recorded": True, "item": item}
+
     def record_content(self, content_type: str, title: str, source_path: str, payload: dict[str, Any], published: bool = False) -> dict[str, Any]:
         item = {
             "content_type": content_type,
