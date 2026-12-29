@@ -16,7 +16,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--topic", default=None, help="Optional topic override")
     parser.add_argument("--dry-run", action="store_true", help="Force dry-run packaging and local outputs")
     parser.add_argument("--generate-brief", action="store_true", help="Generate the daily content brief only")
-    parser.add_argument("--schedule-only", action="store_true", help="Update queue/schedule without publishing")
+    parser.add_argument("--schedule-only", action="store_true", help="Refresh queue without live publishing")
     parser.add_argument("--output-json", action="store_true", help="Print JSON summary")
     return parser
 
@@ -47,9 +47,9 @@ def main() -> None:
     else:
         print(f"Series: {result['series_id']}")
         print(f"Episode: {result['episode_number']} — {result['episode_title']}")
-        print(f"Video: {result.get('video_path', 'n/a')}")
-        print(f"Package: {result.get('publish_report', {}).get('package', {}).get('package_dir', 'n/a')}")
         print(f"Brief: {result.get('brief_path', 'n/a')}")
+        print(f"Queue: {result.get('schedule_report', {}).get('queue_path', 'n/a')}")
+        print(f"Video: {result.get('video_path', 'n/a')}")
         print(f"Dry run: {result['dry_run']}")
 
 
