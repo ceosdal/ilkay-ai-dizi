@@ -62,15 +62,15 @@ def run_pipeline(
 ) -> dict[str, Any]:
     cfg = config or load_config()
     state = StateManager(cfg)
-    script_engine = ScriptEngine(cfg, state_manager=state)
     brief_engine = BriefEngine(cfg)
+    script_engine = ScriptEngine(cfg, state_manager=state)
     registry = ContentRegistry(cfg)
     scheduler = ScheduleEngine(cfg, registry=registry, state_manager=state)
     performance = PerformanceMemory(cfg, state_manager=state)
-    publisher = MultiPublisher(cfg)
+    publisher = MultiPublisher(cfg, registry=registry, state_manager=state)
 
-    brief = brief_engine.build_daily_brief(series_id=series_id, topic=topic)
-    series = cfg.get_series(series_id or cfg.app.default_series_id)
+    series = cfg.get_series(series_id)
+    brief = brief_engine.build_daily_brief(series_id=series.series_id, topic=topic)
     episode_payload = script_engine.generate_episode(
         series_id=series.series_id,
         topic=topic,
@@ -86,9 +86,13 @@ def run_pipeline(
     schedule_summary = scheduler.build_schedule(brief=brief, episode_payload=episode_payload)
     _write_json(episode_dir / "schedule.json", schedule_summary)
 
-    publish_report: dict[str, Any]
     if generate_brief or schedule_only:
-        publish_report = {"mode": "brief_only", "published": False, "scheduled": False}
+        publish_report: dict[str, Any] = {
+            "mode": "brief_only",
+            "published": False,
+            "scheduled": False,
+            "queue_items": schedule_summary.get("queue_items", []),
+        }
     else:
         publish_report = publisher.publish(
             episode_payload=episode_payload,
