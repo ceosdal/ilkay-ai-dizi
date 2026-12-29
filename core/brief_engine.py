@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 import datetime as dt
@@ -128,7 +128,7 @@ class BriefEngine:
         now = dt.datetime.now(dt.timezone.utc)
         slots = []
         for hour in [0, 9, 12, 15, 18, 21]:
-            slots.append({"slot": f"{hour:02d}:00", "utc": True, "recommended": True, "reason": "daily cadence"})
+            slots.append({"slot": f"{hour:02d}:00", "utc": False, "timezone": "UTC+3", "recommended": True, "reason": "daily cadence"})
         return slots
 
     def _build_story_stack(self, series: SeriesConfig, trends: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -171,3 +171,4 @@ class BriefEngine:
         }
         pool = windows.get(kind, ["12:00"])
         return pool[index % len(pool)]
+
