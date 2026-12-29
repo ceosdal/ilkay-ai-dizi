@@ -1,0 +1,75 @@
+app:
+  project_name: "AI Series Factory"
+  default_series_id: "THE_LOOP_ROOM"
+  data_dir: "data"
+  output_dir: "outputs"
+  assets_dir: "assets"
+  publish_mode: "dry_run"
+  episode_duration_seconds:
+    min: 28
+    max: 38
+  target_video:
+    width: 1080
+    height: 1920
+    fps: 30
+  retry_policy:
+    max_attempts: 5
+    base_delay_seconds: 1.25
+    max_delay_seconds: 12.0
+
+openai:
+  model: "gpt-4.1-mini"
+  json_model: "gpt-4.1-mini"
+  timeout_seconds: 90
+  max_retries: 5
+
+series:
+  THE_LOOP_ROOM:
+    series_id: "THE_LOOP_ROOM"
+    title: "The Loop Room"
+    slug: "the-loop-room"
+    genre: "Dark Sci-Fi Mystery / Thriller"
+    language: "en"
+    audience: "Global faceless short-form viewers who love cinematic mystery and high-retention storytelling"
+    duration_seconds:
+      min: 28
+      max: 38
+    scene_count: 6
+    visual_style: "Photorealistic 35mm anamorphic cinema, A24 sci-fi thriller aesthetic, dark moody cinematography, cold blue and neon purple accents, wet reflective surfaces, drifting dust, subtle atmospheric fog, ominous red emergency lights, claustrophobic symmetry"
+    voice_style: "Deep, restrained, calm, cinematic, close-mic, emotionally contained, slightly exhausted"
+    end_card_text: "This entire universe was built with AI — Blueprint in bio."
+    pinned_comment_template: "The full AI blueprint behind this universe — character consistency, scene prompts, motion logic, and editing structure — is in the bio."
+    story_bridge_text: "Blueprint in bio."
+    hook_style: "A single visual paradox in the first 1.5 seconds that instantly interrupts scrolling."
+    cliffhanger_style: "Cut at the exact peak of tension and end on a reveal, implication, or impossible message."
+    continuity_rules:
+      - "Keep the same face, same coat, same silhouette, same color palette, and same camera language in every scene."
+      - "Never reveal the character’s full face."
+      - "Maintain the same corridor universe, but allow each episode to change reality, time, or memory in a controlled way."
+      - "Every episode must end on a cliffhanger that changes the viewer’s understanding of the loop."
+      - "The story must feel like pure cinematic mystery, never like marketing."
+    master_character_prompt: |
+      A mysterious lone wanderer trapped inside an ever-resetting sci-fi corridor labyrinth, wearing a weathered long black coat with subtle metallic texture, layered tactical clothing, matte gloves, and heavy boots, no visible logos, no flashy accessories. Their face is partially hidden by a matte black minimalist smooth mask under a deep dark hood, with only one eye occasionally visible through fractured neon reflections. The character must feel timeless, gender-ambiguous, emotionally restrained, and slightly exhausted, as if they have been surviving the same impossible loop for years. Cinematic dark sci-fi mystery, photorealistic 35mm anamorphic cinema, A24 sci-fi thriller aesthetic, dark moody cinematography, high contrast lighting, deep shadows, cold blue and neon purple accents, wet reflective surfaces, drifting dust, subtle atmospheric fog, ominous red emergency lights, claustrophobic architecture, precise symmetry, slow tension-heavy body language. The same face, same coat, same silhouette, same color palette, same camera language in every scene. Hyper-detailed, premium, haunting, elegant, believable, emotionally silent, designed for vertical short-form cinematic storytelling.
+    negative_prompt: |
+      cartoonish, comedic, colorful casual outfit, smiling, clean modern city, visible branding, extra characters, different clothes, different face, inconsistent hair, fantasy armor, weapons overload, horror gore, silly expressions, low-detail, low-budget look, overexposed lighting, random neon clutter, social media creator vibe, studio interview vibe, game engine look, Unreal style
+    episode_seeds:
+      - episode_number: 1
+        title: "The First Door"
+        hook: "Somewhere between one second and the next... I woke up here."
+        cliffhanger: "You already died here."
+      - episode_number: 2
+        title: "The Wrong Time"
+        hook: "The next door opened into a version of the hallway that should not exist."
+        cliffhanger: "A version of me was already waiting."
+      - episode_number: 3
+        title: "The Room That Remembers"
+        hook: "The room changed every time I remembered something."
+        cliffhanger: "It remembered something that was never mine."
+      - episode_number: 4
+        title: "The Door Behind the Door"
+        hook: "There was a door where there should have been a wall."
+        cliffhanger: "The system was watching me sleep."
+      - episode_number: 5
+        title: "Exit Condition"
+        hook: "The final door opened into another corridor."
+        cliffhanger: "This was never a prison. It was a test."

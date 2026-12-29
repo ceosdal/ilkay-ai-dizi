@@ -1,0 +1,61 @@
+name: AI Series Autopilot
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * *'
+    - cron: '0 18 * * *'
+
+jobs:
+  build-and-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest
+
+      - name: Run autopilot in dry-run mode
+        env:
+          PUBLISH_MODE: dry_run
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
+          UNIFIED_SOCIAL_API_URL: ${{ secrets.UNIFIED_SOCIAL_API_URL }}
+          UNIFIED_SOCIAL_API_KEY: ${{ secrets.UNIFIED_SOCIAL_API_KEY }}
+        run: |
+          python autopilot.py --dry-run --output-json | tee autopilot_output.json
+
+      - name: Collect outputs
+        run: |
+          mkdir -p artifact_bundle
+          if [ -d outputs ]; then
+            cp -r outputs artifact_bundle/
+          fi
+          if [ -f autopilot_output.json ]; then
+            cp autopilot_output.json artifact_bundle/
+          fi
+          find artifact_bundle -maxdepth 4 -type f | sort
+
+      - name: Upload dry-run artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-series-dry-run
+          path: artifact_bundle
+          if-no-files-found: error
+          retention-days: 7
