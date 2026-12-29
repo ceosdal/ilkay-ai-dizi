@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
 import datetime as dt
+import json
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -25,8 +26,8 @@ class QueueItem:
 class ScheduleEngine:
     """Build and maintain a publish queue from a daily brief.
 
-    The queue is intentionally simple and offline-safe: it only schedules
-    content that has not already been seen in the content registry.
+    The queue stays offline-safe: it only schedules content that has not
+    already been seen in the content registry.
     """
 
     def __init__(self, config: PipelineConfig, state_manager: StateManager, registry: ContentRegistry, memory: PerformanceMemory) -> None:
@@ -36,7 +37,10 @@ class ScheduleEngine:
         self.memory = memory
         self.queue_path = config.runtime.repo_root / config.app.output_dir / "publish_queue.json"
         self.queue_path.parent.mkdir(parents=True, exist_ok=True)
-        self._last_report: dict[str, Any] = {"items": [], "published": [], "skipped": [], "notes": ""}
+        self._last_report: dict[str, Any] = {"queue_items": [], "published": [], "skipped": [], "notes": ""}
+
+    def build_schedule(self, *, brief: dict[str, Any], episode_payload: dict[str, Any]) -> dict[str, Any]:
+        return self.refresh_queue(episode_payload["series_id"], brief)
 
     def refresh_queue(self, series_id: str, brief: dict[str, Any]) -> dict[str, Any]:
         items: list[dict[str, Any]] = []
@@ -65,8 +69,13 @@ class ScheduleEngine:
             queue_item = {
                 "status": "queued",
                 "fingerprint": fingerprint,
-                "payload": raw,
+                "content_type": plan.get("type"),
+                "slot": plan.get("slot"),
+                "topic": plan.get("topic"),
                 "publish_at": publish_at,
+                "caption": caption_info.get("caption", ""),
+                "hashtags": caption_info.get("hashtags", []),
+                "payload": raw,
             }
             items.append(queue_item)
             seen.add(fingerprint)
@@ -75,14 +84,12 @@ class ScheduleEngine:
             "series_id": series_id,
             "brief_fingerprint": self.registry.fingerprint(brief),
             "generated_at": dt.datetime.now(dt.timezone.utc).isoformat(),
+            "queue_items": items,
             "items": items,
             "notes": "queue refreshed",
         }
         self._last_report = queue_report
-        self.queue_path.write_text(
-            __import__("json").dumps(queue_report, ensure_ascii=False, indent=2),
-            encoding="utf-8",
-        )
+        self.queue_path.write_text(json.dumps(queue_report, ensure_ascii=False, indent=2), encoding="utf-8")
         return queue_report
 
     def due_items(self, series_id: str, now: dt.datetime | None = None) -> list[dict[str, Any]]:
@@ -90,11 +97,11 @@ class ScheduleEngine:
         if not self.queue_path.exists():
             return []
         try:
-            payload = __import__("json").loads(self.queue_path.read_text(encoding="utf-8"))
+            payload = json.loads(self.queue_path.read_text(encoding="utf-8"))
         except Exception:
             return []
         due: list[dict[str, Any]] = []
-        for item in payload.get("items", []) or []:
+        for item in payload.get("queue_items", payload.get("items", [])) or []:
             if item.get("status") != "queued":
                 continue
             try:
@@ -109,17 +116,17 @@ class ScheduleEngine:
         if not self.queue_path.exists():
             return
         try:
-            payload = __import__("json").loads(self.queue_path.read_text(encoding="utf-8"))
+            payload = json.loads(self.queue_path.read_text(encoding="utf-8"))
         except Exception:
             return
         changed = False
-        for item in payload.get("items", []) or []:
+        for item in payload.get("queue_items", payload.get("items", [])) or []:
             if item.get("fingerprint") == fingerprint and item.get("status") == "queued":
                 item["status"] = "published"
                 item["published_at"] = published_at or dt.datetime.now(dt.timezone.utc).isoformat()
                 changed = True
         if changed:
-            self.queue_path.write_text(__import__("json").dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+            self.queue_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
     def _next_publish_time(self, slot: str, idx: int) -> str:
         now = dt.datetime.now(dt.timezone.utc)
