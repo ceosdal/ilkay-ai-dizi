@@ -113,7 +113,7 @@ def run_pipeline(
     schedule_summary = scheduler.build_schedule(brief=brief, episode_payload=episode_payload)
     _write_json(episode_dir / "schedule.json", schedule_summary)
 
-    if generate_brief:
+    if generate_brief or schedule_only:
         publish_report: dict[str, Any] = {
             "mode": "brief_only",
             "published": False,
@@ -164,7 +164,7 @@ def run_pipeline(
     )
 
     _write_json(episode_dir / "last_run.json", result.to_dict())
-    state.update_episode_status(series.series_id, int(episode_payload.get("episode_number", 0)), "draft" if dry_run else "published")
+    state.update_episode_status(series.series_id, int(episode_payload.get("episode_number", 0)), "draft" if dry_run or schedule_only else "published")
 
     if output_json:
         LOGGER.info("Pipeline completed for %s", series.series_id)
