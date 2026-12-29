@@ -2,19 +2,17 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import json
 import logging
-import math
 import os
 import random
-import textwrap
+import time
+import urllib.parse
 from dataclasses import dataclass
-from io import BytesIO
 from pathlib import Path
 from typing import Any
 
 import requests
-from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 from core.config import PipelineConfig
 
@@ -143,7 +141,6 @@ def _make_offline_cinematic_frame(prompt: str, size: tuple[int, int], series_tit
     bg = Image.new("RGB", (width, height), _hex_to_rgb("#0b0d14"))
     draw = ImageDraw.Draw(bg)
 
-    # Gradient base
     top = _hex_to_rgb("#07111f")
     mid = _hex_to_rgb("#12162a")
     bottom = _hex_to_rgb("#05060a")
@@ -157,7 +154,6 @@ def _make_offline_cinematic_frame(prompt: str, size: tuple[int, int], series_tit
             color = tuple(int(mid[i] * (1 - local) + bottom[i] * local) for i in range(3))
         draw.line((0, y, width, y), fill=color)
 
-    # Light streaks
     for idx in range(5):
         x0 = int(width * (0.12 + idx * 0.16 + rnd.uniform(-0.03, 0.03)))
         y0 = int(height * rnd.uniform(0.10, 0.30))
@@ -165,7 +161,6 @@ def _make_offline_cinematic_frame(prompt: str, size: tuple[int, int], series_tit
         y1 = y0 + int(height * rnd.uniform(0.22, 0.55))
         draw.line((x0, y0, x1, y1), fill=(120, 55, 220), width=rnd.randint(3, 9))
 
-    # Corridor-like rectangles / door shapes
     for idx in range(4):
         pad_x = int(width * (0.10 + idx * 0.05))
         pad_y = int(height * (0.14 + idx * 0.03))
@@ -178,7 +173,6 @@ def _make_offline_cinematic_frame(prompt: str, size: tuple[int, int], series_tit
             fill=color,
         )
 
-    # Neon glow points
     for _ in range(70):
         x = rnd.randint(0, width - 1)
         y = rnd.randint(0, height - 1)
@@ -188,22 +182,15 @@ def _make_offline_cinematic_frame(prompt: str, size: tuple[int, int], series_tit
             color = (255, 80, 70, rnd.randint(35, 100))
         draw.ellipse((x, y, x + rnd.randint(2, 6), y + rnd.randint(2, 6)), fill=color)
 
-    # Soft spotlight
     spotlight = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     sdraw = ImageDraw.Draw(spotlight)
     sdraw.ellipse(
-        (
-            int(width * 0.18),
-            int(height * 0.16),
-            int(width * 0.82),
-            int(height * 0.82),
-        ),
+        (int(width * 0.18), int(height * 0.16), int(width * 0.82), int(height * 0.82)),
         fill=(140, 80, 255, 45),
     )
     bg = Image.alpha_composite(bg.convert("RGBA"), spotlight)
     bg = bg.filter(ImageFilter.GaussianBlur(radius=1.1))
 
-    # Prompt card overlay
     overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     odraw = ImageDraw.Draw(overlay)
     panel_h = int(height * 0.27)
@@ -218,12 +205,9 @@ def _make_offline_cinematic_frame(prompt: str, size: tuple[int, int], series_tit
     title_font = _load_font(max(28, width // 30), bold=True)
     body_font = _load_font(max(20, width // 45), bold=False)
     heading = series_title or "Cinematic Test Frame"
-    text_color = (242, 244, 250, 255)
-    sub_color = (205, 205, 220, 255)
-
-    odraw.text((int(width * 0.095), height - panel_h - int(height * 0.025)), heading, font=title_font, fill=text_color)
+    odraw.text((int(width * 0.095), height - panel_h - int(height * 0.025)), heading, font=title_font, fill=(242, 244, 250, 255))
     wrapped = _clip_text(odraw, prompt[:420], body_font, int(width * 0.82))
-    odraw.text((int(width * 0.095), height - panel_h + int(height * 0.07)), wrapped, font=body_font, fill=sub_color, spacing=8)
+    odraw.text((int(width * 0.095), height - panel_h + int(height * 0.07)), wrapped, font=body_font, fill=(205, 205, 220, 255), spacing=8)
 
     combined = Image.alpha_composite(bg, overlay)
     combined = _apply_cinematic_grain(combined, seed)
@@ -240,6 +224,7 @@ class ImageProvider:
         self.fal_api_key = os.getenv("FAL_API_KEY", "").strip()
         self.fal_image_endpoint = os.getenv("FAL_IMAGE_ENDPOINT", "").strip()
         self.openai_model = os.getenv("OPENAI_IMAGE_MODEL", "gpt-image-1").strip()
+        self.pollinations_model = os.getenv("POLLINATIONS_IMAGE_MODEL", "flux").strip()
         self.timeout_seconds = int(os.getenv("IMAGE_PROVIDER_TIMEOUT_SECONDS", "120"))
         self._openai_client = None
         if self.openai_api_key and OpenAI is not None:
@@ -271,6 +256,8 @@ class ImageProvider:
                     if not self.fal_api_key or not self.fal_image_endpoint:
                         continue
                     return self._generate_with_fal(prompt, out, size=size, series_title=series_title, negative_prompt=negative_prompt)
+                if backend == "pollinations":
+                    return self._generate_with_pollinations(prompt, out, size=size, series_title=series_title)
                 if backend == "offline":
                     img = _make_offline_cinematic_frame(prompt, size=size, series_title=series_title or fallback_label)
                     img.save(out, format="PNG", optimize=True)
@@ -296,9 +283,51 @@ class ImageProvider:
         )
 
     def _ordered_backends(self) -> list[str]:
-        if self.backend in {"openai", "fal", "offline"}:
+        if self.backend in {"openai", "fal", "pollinations", "offline"}:
             return [self.backend]
-        return ["openai", "fal", "offline"]
+        return ["openai", "fal", "pollinations", "offline"]
+
+    def _generate_with_pollinations(
+        self,
+        prompt: str,
+        output_path: Path,
+        *,
+        size: tuple[int, int],
+        series_title: str | None,
+    ) -> ImageGenerationResult:
+        width, height = size
+        seed = _prompt_seed(prompt, series_title or "") % 1_000_000
+        # Keep URL prompt concise and safe for GET request limits
+        clean_prompt = " ".join(prompt.split())[:900]
+        encoded = urllib.parse.quote(clean_prompt, safe="")
+        url = (
+            f"https://image.pollinations.ai/prompt/{encoded}"
+            f"?width={width}&height={height}&seed={seed}&model={self.pollinations_model}&nologo=true"
+        )
+        headers = {"User-Agent": "AI-Series-Factory/1.0"}
+
+        last_exc: Exception | None = None
+        for attempt in range(1, 4):
+            try:
+                response = requests.get(url, headers=headers, timeout=self.timeout_seconds)
+                response.raise_for_status()
+                content_type = response.headers.get("Content-Type", "").lower()
+                if "image" not in content_type or len(response.content) < 5000:
+                    raise RuntimeError(f"Unexpected Pollinations response ({content_type}, {len(response.content)} bytes)")
+                output_path.write_bytes(response.content)
+                return ImageGenerationResult(
+                    provider="pollinations_flux",
+                    prompt=clean_prompt,
+                    output_path=output_path,
+                    metadata={"model": self.pollinations_model, "seed": seed, "size": size},
+                )
+            except Exception as exc:
+                last_exc = exc
+                LOGGER.warning("Pollinations attempt %s/3 failed: %s", attempt, exc)
+                if attempt < 3:
+                    time.sleep(3 * attempt)
+
+        raise RuntimeError(f"Pollinations failed after retries: {last_exc}")
 
     def _generate_with_openai(
         self,
