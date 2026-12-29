@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import os
-import shutil
 from pathlib import Path
 
 import pytest
@@ -12,26 +10,20 @@ from core.pipeline import run_pipeline
 
 @pytest.mark.smoke
 def test_dry_run_pipeline_smoke(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    ffmpeg = shutil.which("ffmpeg")
-    if ffmpeg is None:
-        pytest.skip("ffmpeg is not installed on this machine; smoke test requires FFmpeg.")
-
     monkeypatch.setenv("PUBLISH_MODE", "dry_run")
     monkeypatch.setenv("OPENAI_API_KEY", "")
-    monkeypatch.setenv("ELEVENLABS_API_KEY", "")
-    monkeypatch.setenv("TTS_PROVIDER_BACKEND", "edge")
-    monkeypatch.setenv("VIDEO_PROVIDER_BACKEND", "ffmpeg")
-    monkeypatch.setenv("IMAGE_PROVIDER_BACKEND", "offline")
+    monkeypatch.setenv("UNIFIED_SOCIAL_API_URL", "")
+    monkeypatch.setenv("UNIFIED_SOCIAL_API_KEY", "")
 
     config = load_config()
-    config.app.data_dir = tmp_path / "data"
+    config.runtime.repo_root = tmp_path
     config.app.output_dir = tmp_path / "outputs"
+    config.app.data_dir = tmp_path / "data"
     config.app.assets_dir = tmp_path / "assets"
     config.runtime.state_db_path = tmp_path / "data" / "series.db"
     config.runtime.config_path = tmp_path / "config" / "series.yaml"
-    config.runtime.repo_root = tmp_path
-    config.app.data_dir.mkdir(parents=True, exist_ok=True)
     config.app.output_dir.mkdir(parents=True, exist_ok=True)
+    config.app.data_dir.mkdir(parents=True, exist_ok=True)
     config.app.assets_dir.mkdir(parents=True, exist_ok=True)
 
     result = run_pipeline(
@@ -40,24 +32,31 @@ def test_dry_run_pipeline_smoke(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
         topic="Smoke test loop mystery",
         dry_run=True,
         prefer_remote=False,
+        generate_brief=False,
+        schedule_only=False,
         output_json=False,
     )
 
-    video_path = Path(result["video_path"])
-    assert video_path.exists()
-    assert video_path.stat().st_size > 0
+    episode_dir = Path(result["episode_dir"])
+    brief_path = Path(result["brief_path"])
+    package_dir = episode_dir / "dry_run_package"
 
-    carousel_paths = [Path(p) for p in result["carousel_paths"]]
-    assert len(carousel_paths) == 6
-    for path in carousel_paths:
-        assert path.exists()
-        assert path.stat().st_size > 0
+    assert episode_dir.exists()
+    assert brief_path.exists()
+    assert (episode_dir / "daily_brief.json").exists()
+    assert (episode_dir / "schedule.json").exists()
+    assert (episode_dir / "run_manifest.json").exists()
+    assert package_dir.exists()
+    assert (package_dir / "manifest.json").exists()
+    assert (package_dir / "daily_brief.json").exists()
+    assert (package_dir / "episode_payload.json").exists()
+    assert (package_dir / "schedule_summary.json").exists()
 
-    qa_report = result["qa_report"]
-    assert qa_report["video_ok"] is True
-    assert qa_report["carousel_ok"] is True
-
+    schedule_summary = result["schedule_summary"]
     publish_report = result["publish_report"]
+
+    assert len(schedule_summary["queue_items"]) == 16
     assert publish_report["mode"] == "dry_run"
     assert publish_report["published"] is False
-    assert "package" in publish_report
+    assert len(publish_report["queue_items"]) == 16
+    assert result["performance_summary"]["recorded"] is True
