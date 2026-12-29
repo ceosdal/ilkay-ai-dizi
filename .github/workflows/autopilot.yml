@@ -1,13 +1,13 @@
-name: AI Series Autopilot
+name: AI Series Daily Command Center
 
 on:
   workflow_dispatch:
   schedule:
-    - cron: '0 6 * * *'
-    - cron: '0 18 * * *'
+    - cron: '*/15 * * * *'
+    - cron: '0 0 * * *'
 
 jobs:
-  build-and-package:
+  run:
     runs-on: ubuntu-latest
     timeout-minutes: 90
 
@@ -30,18 +30,24 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt pytest
 
-      - name: Run autopilot in dry-run mode
+      - name: Run command center
         env:
-          PUBLISH_MODE: dry_run
+          PUBLISH_MODE: live
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
-          ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
           UNIFIED_SOCIAL_API_URL: ${{ secrets.UNIFIED_SOCIAL_API_URL }}
           UNIFIED_SOCIAL_API_KEY: ${{ secrets.UNIFIED_SOCIAL_API_KEY }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
         run: |
-          python autopilot.py --dry-run --output-json | tee autopilot_output.json
+          set -e
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "${{ github.event.schedule }}" = "0 0 * * *" ]; then
+            ARGS="--generate-brief"
+          else
+            ARGS=""
+          fi
+          python autopilot.py $ARGS --output-json | tee autopilot_output.json
 
-      - name: Collect outputs
+      - name: Bundle outputs
         run: |
           mkdir -p artifact_bundle
           if [ -d outputs ]; then
@@ -52,10 +58,10 @@ jobs:
           fi
           find artifact_bundle -maxdepth 4 -type f | sort
 
-      - name: Upload dry-run artifacts
+      - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ai-series-dry-run
+          name: ai-series-daily-run
           path: artifact_bundle
           if-no-files-found: error
           retention-days: 7
