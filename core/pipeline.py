@@ -49,6 +49,27 @@ def _write_json(path: Path, payload: dict[str, Any]) -> Path:
     return path
 
 
+def _build_platform_metadata(brief: dict[str, Any], series_title: str) -> dict[str, Any]:
+    plan = list(brief.get("production_plan", []) or [])
+    captions = list(brief.get("caption_pack", []) or [])
+    out: dict[str, Any] = {}
+    for idx, item in enumerate(plan):
+        caption_info = captions[idx] if idx < len(captions) else {"caption": "", "hashtags": []}
+        content_type = str(item.get("type", f"item_{idx + 1}"))
+        out[content_type] = {
+            "type": content_type,
+            "title": f"{series_title} — {content_type.title()} {idx + 1}",
+            "caption": caption_info.get("caption", ""),
+            "hashtags": caption_info.get("hashtags", []),
+            "pinned_comment": caption_info.get("cta", ""),
+            "topic": item.get("topic"),
+            "hook": item.get("hook"),
+            "angle": item.get("angle"),
+            "publish_window": item.get("publish_window"),
+        }
+    return out
+
+
 def run_pipeline(
     config: PipelineConfig | None = None,
     *,
@@ -62,11 +83,11 @@ def run_pipeline(
 ) -> dict[str, Any]:
     cfg = config or load_config()
     state = StateManager(cfg)
-    brief_engine = BriefEngine(cfg)
-    script_engine = ScriptEngine(cfg, state_manager=state)
+    memory = PerformanceMemory(cfg)
     registry = ContentRegistry(cfg)
-    scheduler = ScheduleEngine(cfg, registry=registry, state_manager=state)
-    performance = PerformanceMemory(cfg, state_manager=state)
+    brief_engine = BriefEngine(cfg, state_manager=state, registry=registry, memory=memory)
+    script_engine = ScriptEngine(cfg, state_manager=state)
+    scheduler = ScheduleEngine(cfg, state_manager=state, registry=registry, memory=memory)
     publisher = MultiPublisher(cfg, registry=registry, state_manager=state)
 
     series = cfg.get_series(series_id)
@@ -77,6 +98,12 @@ def run_pipeline(
         persist=True,
         prefer_remote=prefer_remote,
     )
+    episode_payload["platform_metadata"] = _build_platform_metadata(brief, series.title)
+    episode_payload.setdefault("ending", {
+        "cta_end_card": series.end_card_text,
+        "pinned_comment": series.pinned_comment_template,
+        "caption": series.story_bridge_text,
+    })
 
     episode_dir = _ensure_dir(cfg.app.output_dir / episode_payload["output_slug"])
     brief_path = _write_json(episode_dir / "daily_brief.json", brief)
@@ -86,12 +113,14 @@ def run_pipeline(
     schedule_summary = scheduler.build_schedule(brief=brief, episode_payload=episode_payload)
     _write_json(episode_dir / "schedule.json", schedule_summary)
 
-    if generate_brief or schedule_only:
+    if generate_brief:
         publish_report: dict[str, Any] = {
             "mode": "brief_only",
             "published": False,
             "scheduled": False,
             "queue_items": schedule_summary.get("queue_items", []),
+            "published_items": [],
+            "skipped_items": schedule_summary.get("queue_items", []),
         }
     else:
         publish_report = publisher.publish(
@@ -102,10 +131,9 @@ def run_pipeline(
             episode_dir=episode_dir,
         )
 
-    performance_summary = performance.update_from_run(
+    performance_summary = memory.record_brief_and_publish(
         brief=brief,
-        episode_payload=episode_payload,
-        schedule_summary=schedule_summary,
+        queue_report=schedule_summary,
         publish_report=publish_report,
     )
 
